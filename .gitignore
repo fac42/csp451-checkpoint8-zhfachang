@@ -26,4 +26,5 @@ build/
 *.tar
 
 # Project specific
+secrets/
 verification-network.txt
