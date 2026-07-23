@@ -1,3 +1,4 @@
+const fs = require('fs');
 const express = require('express');
 const { Pool } = require('pg');
 const Redis = require('ioredis');
@@ -6,6 +7,14 @@ const amqplib = require('amqplib');
 const app = express();
 const PORT = 4000;
 
+function readSecret(secretName, fallbackValue) {
+  const secretPath = `/run/secrets/${secretName}`;
+  if (fs.existsSync(secretPath)) {
+    return fs.readFileSync(secretPath, 'utf8').trim();
+  }
+  return fallbackValue;
+}
+
 app.use(express.json());
 
 // PostgreSQL connection pool
@@ -13,7 +22,7 @@ const pool = new Pool({
   host: process.env.DB_HOST || 'db',
   port: 5432,
   user: process.env.DB_USER || 'postgres',
-  password: process.env.DB_PASSWORD || 'secret',
+  password: readSecret('db_password', process.env.DB_PASSWORD || 'secret'),
   database: process.env.DB_NAME || 'urbaneats',
 });
 
@@ -28,8 +37,8 @@ const redis = new Redis({
 let rabbitChannel = null;
 async function connectRabbit() {
   try {
-    const user = process.env.RABBITMQ_DEFAULT_USER || 'guest';
-    const pass = process.env.RABBITMQ_DEFAULT_PASS || 'guest';
+    const user = readSecret('rabbitmq_default_user', process.env.RABBITMQ_DEFAULT_USER || 'guest');
+    const pass = readSecret('rabbitmq_default_pass', process.env.RABBITMQ_DEFAULT_PASS || 'guest');
     const conn = await amqplib.connect(`amqp://${user}:${pass}@queue:5672`);
     rabbitChannel = await conn.createChannel();
     await rabbitChannel.assertQueue('notifications', { durable: true });

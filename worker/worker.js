@@ -1,8 +1,18 @@
+const fs = require('fs');
 const amqplib = require('amqplib');
 
 const QUEUE_NAME = 'notifications';
-const RABBITMQ_USER = process.env.RABBITMQ_DEFAULT_USER || 'guest';
-const RABBITMQ_PASS = process.env.RABBITMQ_DEFAULT_PASS || 'guest';
+
+function readSecret(secretName, fallbackValue) {
+  const secretPath = `/run/secrets/${secretName}`;
+  if (fs.existsSync(secretPath)) {
+    return fs.readFileSync(secretPath, 'utf8').trim();
+  }
+  return fallbackValue;
+}
+
+const RABBITMQ_USER = readSecret('rabbitmq_default_user', process.env.RABBITMQ_DEFAULT_USER || 'guest');
+const RABBITMQ_PASS = readSecret('rabbitmq_default_pass', process.env.RABBITMQ_DEFAULT_PASS || 'guest');
 
 async function start() {
   console.log('Notification Worker starting...');

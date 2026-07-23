@@ -46,16 +46,20 @@ services:
     environment:
       DB_HOST: db
       DB_USER: ${DB_USER}
-      DB_PASSWORD: ${DB_PASSWORD}
+      DB_PASSWORD_FILE: /run/secrets/db_password
       DB_NAME: ${DB_NAME}
       REDIS_HOST: cache
       REDIS_URL: redis://cache:6379
-      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER}
-      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS}
+      RABBITMQ_DEFAULT_USER_FILE: /run/secrets/rabbitmq_default_user
+      RABBITMQ_DEFAULT_PASS_FILE: /run/secrets/rabbitmq_default_pass
     depends_on:
       - db
       - cache
       - queue
+    secrets:
+      - db_password
+      - rabbitmq_default_user
+      - rabbitmq_default_pass
     networks:
       - urbaneats-net
 
@@ -64,10 +68,13 @@ services:
     image: urbaneats-worker:1.0
     container_name: urbaneats-worker
     environment:
-      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER}
-      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS}
+      RABBITMQ_DEFAULT_USER_FILE: /run/secrets/rabbitmq_default_user
+      RABBITMQ_DEFAULT_PASS_FILE: /run/secrets/rabbitmq_default_pass
     depends_on:
       - queue
+    secrets:
+      - rabbitmq_default_user
+      - rabbitmq_default_pass
     deploy:
       resources:
         limits:
@@ -84,8 +91,10 @@ services:
       - db_data:/var/lib/postgresql/data
     environment:
       - POSTGRES_USER=${DB_USER}
-      - POSTGRES_PASSWORD=${DB_PASSWORD}
+      - POSTGRES_PASSWORD_FILE=/run/secrets/db_password
       - POSTGRES_DB=${DB_NAME}
+    secrets:
+      - db_password
     networks:
       - urbaneats-net
 
@@ -104,8 +113,11 @@ services:
     ports:
       - "15672:15672"
     environment:
-      - RABBITMQ_DEFAULT_USER=${RABBITMQ_DEFAULT_USER}
-      - RABBITMQ_DEFAULT_PASS=${RABBITMQ_DEFAULT_PASS}
+      - RABBITMQ_DEFAULT_USER_FILE=/run/secrets/rabbitmq_default_user
+      - RABBITMQ_DEFAULT_PASS_FILE=/run/secrets/rabbitmq_default_pass
+    secrets:
+      - rabbitmq_default_user
+      - rabbitmq_default_pass
     networks:
       - urbaneats-net
 
@@ -125,6 +137,14 @@ services:
 
 volumes:
   db_data:
+
+secrets:
+  db_password:
+    file: ./secrets/db_password.txt
+  rabbitmq_default_user:
+    file: ./secrets/rabbitmq_default_user.txt
+  rabbitmq_default_pass:
+    file: ./secrets/rabbitmq_default_pass.txt
 
 networks:
   urbaneats-net:
