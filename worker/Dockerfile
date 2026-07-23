@@ -20,3 +20,26 @@
 #
 # Verify your work before moving on:
 #   docker build -t urbaneats-worker:1.0 ./worker
+
+FROM node:22-alpine AS builder
+WORKDIR /app
+
+COPY package*.json ./
+RUN npm ci --omit=dev
+
+COPY . .
+
+FROM node:22-alpine AS runtime
+WORKDIR /app
+
+RUN apk add --no-cache procps \
+    && addgroup -S app \
+    && adduser -S app -G app
+
+COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/worker.js ./worker.js
+COPY --from=builder /app/package.json ./package.json
+
+USER app
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 CMD pgrep -x node || exit 1
+CMD ["node", "worker.js"]
