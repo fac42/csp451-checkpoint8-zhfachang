@@ -112,9 +112,7 @@ services:
     container_name: urbaneats-queue
     ports:
       - "15672:15672"
-    environment:
-      - RABBITMQ_DEFAULT_USER_FILE=/run/secrets/rabbitmq_default_user
-      - RABBITMQ_DEFAULT_PASS_FILE=/run/secrets/rabbitmq_default_pass
+    command: sh -lc 'export RABBITMQ_DEFAULT_USER="$(cat /run/secrets/rabbitmq_default_user)" && export RABBITMQ_DEFAULT_PASS="$(cat /run/secrets/rabbitmq_default_pass)" && exec rabbitmq-server'
     secrets:
       - rabbitmq_default_user
       - rabbitmq_default_pass
