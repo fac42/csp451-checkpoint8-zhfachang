@@ -26,68 +26,55 @@
 # until Task 2.2 is done).
 
 services:
-  # --------------------------------------------------------------
-  # TODO(web): define the customer web front end (Task 2.2)
-  #   - build from ./web, tag the image urbaneats-web:1.0
-  #   - environment: NODE_ENV=production, API_URL=http://api:4000
-  #   - depends_on: api
-  #   - attach to urbaneats-net; do NOT publish a host port
-  # --------------------------------------------------------------
-  # web:
-  #   build: ./web
-  #   image: urbaneats-web:1.0
-  #   container_name: urbaneats-web
-  #   environment:
-  #     - TODO
-  #   depends_on:
-  #     - TODO
-  #   networks:
-  #     - TODO
+  web:
+    build: ./web
+    image: urbaneats-web:1.0
+    container_name: urbaneats-web
+    environment:
+      NODE_ENV: production
+      API_URL: http://api:4000
+    depends_on:
+      - api
+    networks:
+      - urbaneats-net
 
-  # --------------------------------------------------------------
-  # TODO(api): define the orders REST API (Task 2.2)
-  #   - build from ./api, tag the image urbaneats-api:1.0
-  #   - restart: unless-stopped
-  #   - environment: DB_HOST=db, DB_USER/DB_PASSWORD/DB_NAME from .env,
-  #     REDIS_HOST=cache, REDIS_URL=redis://cache:6379,
-  #     RABBITMQ_DEFAULT_USER/RABBITMQ_DEFAULT_PASS from .env
-  #   - depends_on: db, cache, queue
-  #   - attach to urbaneats-net; do NOT publish a host port
-  # --------------------------------------------------------------
-  # api:
-  #   build: ./api
-  #   image: urbaneats-api:1.0
-  #   container_name: urbaneats-api
-  #   restart: TODO
-  #   environment:
-  #     - TODO
-  #   depends_on:
-  #     - TODO
-  #   networks:
-  #     - TODO
+  api:
+    build: ./api
+    image: urbaneats-api:1.0
+    container_name: urbaneats-api
+    restart: unless-stopped
+    environment:
+      DB_HOST: db
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_NAME: ${DB_NAME}
+      REDIS_HOST: cache
+      REDIS_URL: redis://cache:6379
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS}
+    depends_on:
+      - db
+      - cache
+      - queue
+    networks:
+      - urbaneats-net
 
-  # --------------------------------------------------------------
-  # TODO(worker): define the notification worker (Task 2.2)
-  #   - build from ./worker, tag the image urbaneats-worker:1.0
-  #   - environment: RABBITMQ_DEFAULT_USER/RABBITMQ_DEFAULT_PASS from .env
-  #   - depends_on: queue
-  #   - resource limits: cpus '0.5', memory 256M (deploy.resources.limits)
-  #   - attach to urbaneats-net; no ports at all
-  # --------------------------------------------------------------
-  # worker:
-  #   build: ./worker
-  #   image: urbaneats-worker:1.0
-  #   container_name: urbaneats-worker
-  #   environment:
-  #     - TODO
-  #   depends_on:
-  #     - TODO
-  #   deploy:
-  #     resources:
-  #       limits:
-  #         TODO
-  #   networks:
-  #     - TODO
+  worker:
+    build: ./worker
+    image: urbaneats-worker:1.0
+    container_name: urbaneats-worker
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS}
+    depends_on:
+      - queue
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
+    networks:
+      - urbaneats-net
 
   # ---------------- provided: PostgreSQL data store ----------------
   db:
@@ -130,11 +117,9 @@ services:
       - "80:80"
     volumes:
       - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
-    # TODO(proxy): uncomment once your web and api services exist —
-    # the proxy should wait for both before starting.
-    # depends_on:
-    #   - web
-    #   - api
+    depends_on:
+      - web
+      - api
     networks:
       - urbaneats-net
 
