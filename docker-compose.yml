@@ -1,0 +1,146 @@
+# ======================================================================
+# UrbanEats — docker-compose.yml (PARTIAL — complete it in Task 2.2)
+# ======================================================================
+# Four infrastructure services (db, cache, queue, proxy) are provided
+# working — study them as examples of the patterns you need. One edit:
+# uncomment the proxy's TODO(proxy) depends_on block once web/api exist.
+#
+# YOU must define the three application services you containerised in
+# Task 1.2: web, api, worker. Skeletons with TODO markers are below.
+#
+# Your FINAL file must satisfy every Task 2.2 requirement:
+#   - seven services: web, api, db, cache, queue, worker, proxy
+#   - all seven attached to the custom bridge network urbaneats-net
+#   - secrets (DB_PASSWORD, RABBITMQ_DEFAULT_USER, RABBITMQ_DEFAULT_PASS)
+#     read from .env via ${VAR} — no hardcoded credentials
+#   - named volume db_data for PostgreSQL persistence
+#   - nginx.conf bind-mounted read-only into the proxy
+#   - restart: unless-stopped on the api service
+#   - CPU 0.5 / memory 256M limits on the worker (deploy.resources)
+#   - only ports 80 (proxy) and 15672 (queue UI) published to the host
+#
+# First checkpoint: `docker compose up -d db cache queue` starts the
+# provided infrastructure services even before you add your own (the
+# proxy cannot START until web and api exist — nginx resolves its
+# upstream hostnames at startup, so bring up only db, cache and queue
+# until Task 2.2 is done).
+
+services:
+  # --------------------------------------------------------------
+  # TODO(web): define the customer web front end (Task 2.2)
+  #   - build from ./web, tag the image urbaneats-web:1.0
+  #   - environment: NODE_ENV=production, API_URL=http://api:4000
+  #   - depends_on: api
+  #   - attach to urbaneats-net; do NOT publish a host port
+  # --------------------------------------------------------------
+  # web:
+  #   build: ./web
+  #   image: urbaneats-web:1.0
+  #   container_name: urbaneats-web
+  #   environment:
+  #     - TODO
+  #   depends_on:
+  #     - TODO
+  #   networks:
+  #     - TODO
+
+  # --------------------------------------------------------------
+  # TODO(api): define the orders REST API (Task 2.2)
+  #   - build from ./api, tag the image urbaneats-api:1.0
+  #   - restart: unless-stopped
+  #   - environment: DB_HOST=db, DB_USER/DB_PASSWORD/DB_NAME from .env,
+  #     REDIS_HOST=cache, REDIS_URL=redis://cache:6379,
+  #     RABBITMQ_DEFAULT_USER/RABBITMQ_DEFAULT_PASS from .env
+  #   - depends_on: db, cache, queue
+  #   - attach to urbaneats-net; do NOT publish a host port
+  # --------------------------------------------------------------
+  # api:
+  #   build: ./api
+  #   image: urbaneats-api:1.0
+  #   container_name: urbaneats-api
+  #   restart: TODO
+  #   environment:
+  #     - TODO
+  #   depends_on:
+  #     - TODO
+  #   networks:
+  #     - TODO
+
+  # --------------------------------------------------------------
+  # TODO(worker): define the notification worker (Task 2.2)
+  #   - build from ./worker, tag the image urbaneats-worker:1.0
+  #   - environment: RABBITMQ_DEFAULT_USER/RABBITMQ_DEFAULT_PASS from .env
+  #   - depends_on: queue
+  #   - resource limits: cpus '0.5', memory 256M (deploy.resources.limits)
+  #   - attach to urbaneats-net; no ports at all
+  # --------------------------------------------------------------
+  # worker:
+  #   build: ./worker
+  #   image: urbaneats-worker:1.0
+  #   container_name: urbaneats-worker
+  #   environment:
+  #     - TODO
+  #   depends_on:
+  #     - TODO
+  #   deploy:
+  #     resources:
+  #       limits:
+  #         TODO
+  #   networks:
+  #     - TODO
+
+  # ---------------- provided: PostgreSQL data store ----------------
+  db:
+    image: postgres:15-alpine
+    container_name: urbaneats-db
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    environment:
+      - POSTGRES_USER=${DB_USER}
+      - POSTGRES_PASSWORD=${DB_PASSWORD}
+      - POSTGRES_DB=${DB_NAME}
+    networks:
+      - urbaneats-net
+
+  # ---------------- provided: Redis cache --------------------------
+  cache:
+    image: redis:7-alpine
+    container_name: urbaneats-cache
+    command: redis-server --appendonly yes
+    networks:
+      - urbaneats-net
+
+  # ---------------- provided: RabbitMQ message queue ---------------
+  queue:
+    image: rabbitmq:3-management-alpine
+    container_name: urbaneats-queue
+    ports:
+      - "15672:15672"
+    environment:
+      - RABBITMQ_DEFAULT_USER=${RABBITMQ_DEFAULT_USER}
+      - RABBITMQ_DEFAULT_PASS=${RABBITMQ_DEFAULT_PASS}
+    networks:
+      - urbaneats-net
+
+  # ---------------- provided: Nginx reverse proxy ------------------
+  proxy:
+    image: nginx:alpine
+    container_name: urbaneats-proxy
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    # TODO(proxy): uncomment once your web and api services exist —
+    # the proxy should wait for both before starting.
+    # depends_on:
+    #   - web
+    #   - api
+    networks:
+      - urbaneats-net
+
+volumes:
+  db_data:
+
+networks:
+  urbaneats-net:
+    driver: bridge

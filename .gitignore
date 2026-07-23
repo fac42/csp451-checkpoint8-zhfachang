@@ -1,0 +1,26 @@
+# Environment / secrets — never commit real credentials
+.env
+
+# Node
+node_modules/
+npm-debug.log*
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Editor / OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Build / coverage
+coverage/
+dist/
+build/
+
+# Docker
+*.tar
