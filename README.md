@@ -119,6 +119,16 @@ RABBITMQ_DEFAULT_USER=<your_user>
 RABBITMQ_DEFAULT_PASS=<your_password>
 ```
 
+## Required Secret Files
+
+The compose stack also requires secrets files inside `secrets/` for PostgreSQL and RabbitMQ. Create the following files with the matching values from your `.env` before running `docker compose up`:
+
+- `secrets/db_password.txt`
+- `secrets/rabbitmq_default_user.txt`
+- `secrets/rabbitmq_default_pass.txt`
+
+These files are mounted as Docker secrets and must exist for the containers in this project to build and start properly.
+
 ## Useful Commands
 
 ```bash
