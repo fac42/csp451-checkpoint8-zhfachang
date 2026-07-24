@@ -1,150 +1,149 @@
-# UrbanEats — Docker Multi-Container Application (Starter)
+# UrbanEats — Docker Multi-Container Application
 
 CSP-451 CheckPoint 8 — Docker Fundamentals and Containerisation
 
 ## Overview
 
-UrbanEats is a multi-container food-delivery platform that you will run
-**locally with Docker Desktop** — no cloud account or Azure subscription is
-needed for CK8. The finished stack is **7 containers** on a custom bridge
-network (`urbaneats-net`).
+UrbanEats is a local multi-container food-delivery application that runs with Docker Desktop. The stack now includes seven services on a custom bridge network named `urbaneats-net`:
 
-**This is a PARTIAL starter.** The three application Dockerfiles
-(`web/`, `api/`, `worker/`) and parts of `docker-compose.yml` are yours to
-write — that is the graded work in Tasks 1.2 and 2.2. The application
-source code (`server.js`, `worker.js`), `nginx.conf`, and the four
-infrastructure service definitions are provided working — the only edit
-they need is uncommenting the proxy's `depends_on` once your web and api
-services exist (marked `TODO(proxy)` in `docker-compose.yml`).
+- Web frontend on port 3000
+- API backend on port 4000
+- PostgreSQL database on port 5432
+- Redis cache on port 6379
+- RabbitMQ queue on port 5672 with the management UI on 15672
+- Worker consumer for background notifications
+- Nginx reverse proxy on port 80
 
-## Target Architecture
+The project uses multi-stage Node.js container builds, non-root application users, Docker secrets for sensitive credentials, and a persistent PostgreSQL volume.
 
-```
+## Architecture
+
+```text
 Browser → :80 → Nginx Proxy
-                    ├── /     → Web :3000  (Node.js + Express)
-                    └── /api/ → API :4000  (Node.js + Express)
+                    ├── /     → Web :3000
+                    └── /api/ → API :4000
                                    ├── PostgreSQL :5432
                                    ├── Redis :6379
-                                   └── RabbitMQ :5672 → Worker (consumer)
+                                   └── RabbitMQ :5672 → Worker
 ```
 
 ## Quick Start
 
 ```bash
-# 1. Extract this starter package and enter the folder
-cd CSP451_CK8_Student_Package
+# 1. Change into the project folder
+cd csp451-checkpoint8-zhfachang
 
-# 2. Create your .env file from the template
+# 2. Create your environment file from the template
 cp .env.example .env
-# Edit .env and set your own passwords
+# Edit .env and set your own values
 
-# 3. Sanity check: bring up only the provided backing services
-#    (nginx resolves its upstream hostnames at startup, so the proxy
-#    cannot start until your web and api services exist — the proxy
-#    joins the stack after Task 2.2)
+# 3. Create the required Docker secret files
+mkdir -p secrets
+printf 'your_db_password' > secrets/db_password.txt
+printf 'your_rabbitmq_user' > secrets/rabbitmq_default_user.txt
+printf 'your_rabbitmq_password' > secrets/rabbitmq_default_pass.txt
+
+# 4. Optional sanity check: start only the backing services first
 docker compose up -d db cache queue
-docker compose ps        # db, cache, queue running
+docker compose ps
 
-# 4. Complete the TODOs (your graded work):
-#      web/Dockerfile, api/Dockerfile, worker/Dockerfile   (Task 1.2)
-#      docker-compose.yml web/api/worker service blocks    (Task 2.2)
-
-# 5. Build and start the FULL stack
+# 5. Build and start the full stack
 docker compose up -d --build
-docker compose ps        # all seven services running
+docker compose ps
 
-# 6. Access the application
-# Web App:       http://localhost
-# RabbitMQ UI:   http://localhost:15672
+# 6. Open the app
+# Web app: http://localhost
+# RabbitMQ UI: http://localhost:15672
 ```
 
 ## Project Structure
 
-```
-CSP451_CK8_Student_Package/
-├── web/                  # Customer-facing web application
-│   ├── Dockerfile        # ← YOU write this (Task 1.2)
-│   ├── server.js         # Express server (provided)
-│   ├── public/           # Static HTML (provided)
-│   ├── package.json
-│   └── .dockerignore     # Provided — justify each line in Task 3.1
+```text
+csp451-checkpoint8-zhfachang/
 ├── api/                  # Orders REST API
-│   ├── Dockerfile        # ← YOU write this (Task 1.2)
-│   ├── server.js         # Express + PostgreSQL/Redis/RabbitMQ (provided)
+│   ├── Dockerfile
 │   ├── package.json
-│   └── .dockerignore
-├── worker/               # Notification worker
-│   ├── Dockerfile        # ← YOU write this (Task 1.2)
-│   ├── worker.js         # RabbitMQ consumer (provided)
+│   └── server.js
+├── web/                  # Frontend web app
+│   ├── Dockerfile
 │   ├── package.json
-│   └── .dockerignore
-├── docker-compose.yml    # PARTIAL — complete web/api/worker (Task 2.2)
-├── nginx.conf            # Reverse proxy configuration (provided)
-├── .env.example          # Template environment variables
-└── README.md             # This file
+│   ├── server.js
+│   └── public/
+├── worker/               # RabbitMQ notification consumer
+│   ├── Dockerfile
+│   ├── package.json
+│   └── worker.js
+├── secrets/              # Docker secrets for database and RabbitMQ credentials
+│   ├── db_password.txt
+│   ├── rabbitmq_default_user.txt
+│   └── rabbitmq_default_pass.txt
+├── docker-compose.yml    # Full multi-container configuration
+├── nginx.conf            # Reverse proxy rules
+├── .env.example          # Environment variable template
+├── .env                  # Local environment values (not committed)
+└── README.md             # Project documentation
 ```
 
 ## Services
 
-| Service | Image | Port | Description |
-|---------|-------|------|-------------|
-| web | urbaneats-web:1.0 (you build) | 3000 (internal) | Frontend serving HTML |
-| api | urbaneats-api:1.0 (you build) | 4000 (internal) | REST API with PostgreSQL, Redis, RabbitMQ |
-| db | postgres:15-alpine | 5432 (internal) | Persistent data store |
-| cache | redis:7-alpine | 6379 (internal) | In-memory caching |
-| queue | rabbitmq:3-management-alpine | 5672/15672 | Message queue |
-| worker | urbaneats-worker:1.0 (you build) | None | Background notification consumer |
-| proxy | nginx:alpine | **80 (exposed)** | Reverse proxy entry point |
-
-## Security Notes
-
-- All application containers must run as the non-root user `app`
-  (a Task 1.2 requirement — verify with `docker exec <container> whoami`).
-- Secrets live in `.env` (never hardcoded, never committed). Note that
-  environment-variable secrets are still visible via `docker inspect` to
-  anyone who can run Docker commands — you analyse this trade-off in
-  Task 3.1.
-- `.dockerignore` keeps `.git`, `node_modules`, and `.env` out of the
-  build context.
+| Service | Image | Port(s) | Notes |
+|---------|-------|---------|-------|
+| web | urbaneats-web:1.0 | 3000 (internal) | Serves the frontend and health endpoint |
+| api | urbaneats-api:1.0 | 4000 (internal) | Exposes order APIs and talks to PostgreSQL, Redis, and RabbitMQ |
+| db | postgres:15-alpine | 5432 (internal) | Persistent data store with a named volume |
+| cache | redis:7-alpine | 6379 (internal) | In-memory cache |
+| queue | rabbitmq:3-management-alpine | 5672/15672 | Message broker with management UI |
+| worker | urbaneats-worker:1.0 | none | Background notification consumer |
+| proxy | nginx:alpine | 80 (host) | Routes traffic to web and api |
 
 ## Environment Variables
 
 Copy `.env.example` to `.env` and set your own values:
 
 ```bash
-DB_PASSWORD=<your_password>
 DB_USER=postgres
 DB_NAME=urbaneats
-RABBITMQ_DEFAULT_USER=<your_user>
-RABBITMQ_DEFAULT_PASS=<your_password>
+DB_PASSWORD=your_password
+RABBITMQ_DEFAULT_USER=your_user
+RABBITMQ_DEFAULT_PASS=your_password
 ```
 
 ## Required Secret Files
 
-The compose stack also requires secrets files inside `secrets/` for PostgreSQL and RabbitMQ. Create the following files with the matching values from your `.env` before running `docker compose up`:
+The compose stack also uses Docker secrets stored in the `secrets/` directory for PostgreSQL and RabbitMQ credentials. These files must exist before running `docker compose up`:
 
 - `secrets/db_password.txt`
 - `secrets/rabbitmq_default_user.txt`
 - `secrets/rabbitmq_default_pass.txt`
 
-These files are mounted as Docker secrets and must exist for the containers in this project to build and start properly.
+These files are mounted into the relevant containers and should not be committed to source control.
+
+## Security and Operational Notes
+
+- All application containers run as the non-root user `app`.
+- Sensitive credentials are supplied through Docker secrets and environment variables rather than being hardcoded.
+- The API service is configured with `restart: unless-stopped`.
+- The worker service has CPU and memory limits configured in Compose.
+- The proxy exposes only port `80` and the RabbitMQ management UI exposes `15672` to the host.
 
 ## Useful Commands
 
 ```bash
-# View container status
+# Show service status
 docker compose ps
 
-# View logs
+# View logs for the API service
 docker compose logs -f api
 
 # Stop all services
 docker compose down
 
-# Rebuild and restart
+# Rebuild and restart the stack
 docker compose up -d --build
 
-# Test API (once your web/api services are up behind the proxy)
+# Health and API checks
+curl http://localhost/health
+curl http://localhost/api/health
 curl -X POST http://localhost/api/orders \
   -H "Content-Type: application/json" \
   -d '{"item":"Pizza Margherita"}'
